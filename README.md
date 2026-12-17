@@ -7,6 +7,7 @@ Google Apps Script reports for Classic Fireplace, built on Striven data.
 | `preinspect/` | `PreinspectConversion.gs` | Bound to the pre-inspection report spreadsheet | Pre-inspect Conversion report: how many pre-inspected customers bought, quotes still open or stalled, time from visit to install. Manual refresh from a filter bar on the Summary tab; PDF and email from the menu. |
 | `open-balance/` | `OpenBalanceWeekly.gs` | Standalone file in the Central Hub project | Weekly A/R open balance email, Tuesday about 10:00 AM (Toronto), routed to each sales rep or store group with the manager in CC. |
 | `sales-snapshot/` | `SalesSnapshot.gs` | Striven Central Data Hub project, deployed as a web app | Sales Snapshot (replaces the bi-weekly sales funnel report): nightly sync of Striven reports into the Hub, a web page served by `doGet()`, and an email every second Monday. |
+| `control/` | `ReportsControl.gs` | Same project as the three reports | One place to run them: status, checks with no email, test emails to you, start or pause schedules, switch between test and live (`ctlStatus`, `ctlCheckAll`, `ctlSendTestEmails`, `ctlStartSchedules`, `ctlPauseAll`, `ctlTestModeOn`, `ctlGoLive`, `ctlInstallMenu`). |
 
 Each file is pasted into its Apps Script project as is. The header comment at the top of each file is the full guide to its entry points.
 
