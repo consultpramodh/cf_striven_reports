@@ -9,6 +9,7 @@
  * Standard = every visit returned by the configured source through today, including undated ones.
  * Custom = inclusive first-visit cohort. Outcomes use current source data.
  * A custom filter cannot recover visits excluded by the source Striven report.
+ * TEST MODE (default): until Script Property TEST_MODE is "false", "Email Summary" sends only to you, marked [TEST].
  */
 
 // ====================== TOP-LEVEL FUNCTIONS (run these) ======================
@@ -269,6 +270,16 @@ function piOnSummaryEdit(e) {
 }
 
 // ---------- PDF and email ----------
+/** Test mode is ON unless Script Property TEST_MODE is exactly "false". While on, every email goes only to the account
+ *  running the script (the trigger owner for scheduled runs), marked [TEST], and lists who would have received it. */
+function piTestMode_() {
+  return String(PropertiesService.getScriptProperties().getProperty('TEST_MODE') || '').trim().toLowerCase() !== 'false';
+}
+function piTestRecipient_() {
+  const me = String(Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail() || '').trim();
+  if (!me) throw new Error('TEST_MODE is on but the running account has no email address, so nothing was sent.');
+  return me;
+}
 function piSummaryPdf_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss && piFindSummary_(ss);
   if (!sh) throw new Error('Run the report first (Pre-inspection report → Choose dates & run…).');
@@ -306,6 +317,14 @@ function piEmailSummary() {
     row('Won', money(k.wonAmt) + ' · ' + k.won + ' sales') + row('Open quotes', money(k.openQuotes) + ' · expected ≈ ' + money(k.expected)) +
     row('Stalled', money(k.stalled)) + row('Lost (90+ days)', money(k.lost)) + '</table>' +
     '<p style="font-size:12px;color:#6B7280">The full Summary is attached as a PDF.</p></div>';
+  if (piTestMode_()) {
+    const me = piTestRecipient_();
+    MailApp.sendEmail({ to: me, subject: '[TEST] Pre-inspect Conversion · ' + last.label, attachments: [piSummaryPdf_()],
+      htmlBody: '<p style="font-family:Arial;color:#B45309"><b>TEST MODE: would go to ' + to.join(', ') + '</b></p>' + html });
+    doc.setProperty('PI_EMAIL_TO', to.join(', '));
+    ui.alert('Test mode: sent to you only (' + me + '). It would have gone to ' + to.join(', ') + '.');
+    return;
+  }
   MailApp.sendEmail({ to: to.join(','), subject: 'Pre-inspect Conversion · ' + last.label, htmlBody: html, attachments: [piSummaryPdf_()] });
   doc.setProperty('PI_EMAIL_TO', to.join(', '));
   ui.alert('Sent to ' + to.join(', '));

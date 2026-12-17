@@ -48,6 +48,7 @@
  *   Striven_Tasks_ReportAPI                    optional; report URL for every task since 2023, with Type and Date Created
  *                                              (adds "booked" to job timing; read by the nightly sync)
  *   BWR_RECIPIENTS                             comma-separated emails
+ *   TEST_MODE                                  emails go only to the account running the script unless this is "false"
  *   BWR_SNAPSHOT_URL                           optional; the web app link used in the email
  *   BWR_INSTALL_ORDER_TYPES                    optional; order types that always need an install (e.g. "Fireplace")
  *   BWR_REP_STORES                             optional; replaces the built-in rep → store list (BWR.REP_STORES)
@@ -1528,13 +1529,28 @@ function bwrLoadModelInputs_(ss) {
  * Plain HTML tables with inline styles (Gmail and Outlook drop SVG and most CSS).
  * ========================================================================= */
 
+/** Test mode is ON unless Script Property TEST_MODE is exactly "false". While on, every email goes only to the account
+ *  running the script (the trigger owner for scheduled runs), marked [TEST], and lists who would have received it. */
+function bwrTestMode_() {
+  return String(PropertiesService.getScriptProperties().getProperty('TEST_MODE') || '').trim().toLowerCase() !== 'false';
+}
+function bwrTestRecipient_() {
+  const me = String(Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail() || '').trim();
+  if (!me) throw new Error('TEST_MODE is on but the running account has no email address, so nothing was sent.');
+  return me;
+}
+
 function bwrSendReport_(periodEnd, recipients, isPreview) {
+  const intended = recipients;
+  const test = !isPreview && bwrTestMode_();
+  if (test) recipients = [bwrTestRecipient_()];
   const inputs = bwrLoadModelInputs_(SpreadsheetApp.openById(BWR.SHEET_ID));
   bwrRefreshSnapshot_(periodEnd, inputs);
   const mail = bwrBuildSnapshot_(inputs, periodEnd, { maxItems: BWR.MAX_ITEMS_EMAIL, only: 'Whole company' });
-  const html = bwrRenderEmail_(mail.models['Whole company'], { cur: bwrRangeText_(mail.cur), prev: bwrRangeText_(mail.prev), asOf: bwrNice_(mail.asOf) },
+  let html = bwrRenderEmail_(mail.models['Whole company'], { cur: bwrRangeText_(mail.cur), prev: bwrRangeText_(mail.prev), asOf: bwrNice_(mail.asOf) },
     bwrSnapshotUrl_());
-  const subject = (isPreview ? '[PREVIEW] ' : '') + mail.models['Whole company'].headline.title.replace(/\.$/, '') + ' (' + bwrRangeText_(mail.cur) + ')';
+  if (test) html = '<p style="font-family:Arial;color:#B45309"><b>TEST MODE: would go to ' + intended.join(', ') + '</b></p>' + html;
+  const subject = (isPreview ? '[PREVIEW] ' : test ? '[TEST] ' : '') + mail.models['Whole company'].headline.title.replace(/\.$/, '') + ' (' + bwrRangeText_(mail.cur) + ')';
   MailApp.sendEmail({ to: recipients.join(','), subject: subject, htmlBody: html, name: 'Classic Fireplace Reports' });
   bwrLog_('bwrSendReport', true, subject + ' -> ' + recipients.join(','), 0, inputs.orders.length, 0);
 }

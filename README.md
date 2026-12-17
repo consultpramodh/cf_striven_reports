@@ -14,6 +14,13 @@ Each file is pasted into its Apps Script project as is. The header comment at th
 
 A Striven report URL contains that report's access key, and this repository is public. Keep every report URL and credential in **Script Properties** (Project Settings → Script Properties), never in the code.
 
+## Test mode (on by default)
+
+All three scripts start in test mode. Until Script Property `TEST_MODE` is set to `false`, every email (Tuesday A/R
+emails, the bi-weekly Sales Snapshot email, and "Email Summary" in the Pre-inspect report) goes only to the account
+running the script (the trigger owner for scheduled runs). Each one is marked `[TEST]` and lists who it would have gone to.
+Data syncs, the web page and the report tabs work as normal. Set `TEST_MODE` to `false` to go live.
+
 ## Setup
 
 ### Pre-inspect Conversion (`preinspect/`)

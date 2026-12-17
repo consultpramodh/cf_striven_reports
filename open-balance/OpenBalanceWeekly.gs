@@ -12,6 +12,9 @@
  *
  * Run obwPreflight() first. Run obwInstallTuesday10() only after it passes.
  * This script DOES NOT modify Striven or the Central Hub datasets.
+ *
+ * TEST MODE (default): until Script Property TEST_MODE is set to "false", the Tuesday run sends every group's email
+ * to the account running it only, marked [TEST], with no CC, and leaves the send state (OBW_STATE) untouched.
  */
 const OBW = Object.freeze({
   SPREADSHEET_ID: '13OKw69We9tsIWzEQwNOl4aAHh11qrsICSOt781O2upU',
@@ -33,6 +36,17 @@ const OBW = Object.freeze({
   ],
   TEMPORARY: {label:'Babz/Bruce', primary:'Babz Boehm', retired:'Bruce Gowanlock'}
 });
+
+/** Test mode is ON unless Script Property TEST_MODE is exactly "false". While on, every email goes only to the account
+ *  running the script (the trigger owner for scheduled runs), marked [TEST], and lists who would have received it. */
+function obwTestMode_() {
+  return String(PropertiesService.getScriptProperties().getProperty('TEST_MODE') || '').trim().toLowerCase() !== 'false';
+}
+function obwTestRecipient_() {
+  const me = String(Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail() || '').trim();
+  if (!me) throw new Error('TEST_MODE is on but the running account has no email address, so nothing was sent.');
+  return me;
+}
 
 /** SAFE: makes one live Striven report read, sends no emails. */
 function obwPreflight() {
@@ -153,6 +167,20 @@ function obwRunTuesday10() {
     if (weekday !== 'Tue') throw new Error('Automatic send is permitted on Tuesday only.');
     const plan = obwBuildPlan_();
     if (plan.issues.length) throw new Error('BLOCKED BEFORE SEND: ' + plan.issues.join(' | '));
+    if (obwTestMode_()) {
+      const me = obwTestRecipient_(), tested = [];
+      for (const m of plan.messages) {
+        const note = 'TEST MODE: would go to ' + m.to.join(', ') + (m.cc ? ' (CC ' + m.cc + ')' : '');
+        MailApp.sendEmail({to:me,subject:'[TEST] '+m.subject,
+          htmlBody:'<p style="font-family:Arial;color:#B45309"><b>'+note+'</b></p>'+m.html,
+          body:note+'\n\n'+m.plain,name:'Classic Fireplace & BBQ Store'});
+        tested.push({group:m.label,wouldGoTo:m.to,cc:m.cc,rows:m.rows});
+      }
+      const result={ok:true,status:'TEST_SENT',to:me,refreshedAt:plan.refreshedAt.toISOString(),
+        groups:tested,sourceRows:plan.sourceRows};
+      console.log(JSON.stringify(result));
+      return result;
+    }
     const today = Utilities.formatDate(new Date(),OBW.TIMEZONE,'yyyy-MM-dd');
     const props = PropertiesService.getScriptProperties();
     const digest = Utilities.base64Encode(Utilities.computeDigest(
