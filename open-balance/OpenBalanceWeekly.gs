@@ -387,6 +387,22 @@ function obwEmployeeEmails_() {
   }
   return {map:map,issues:issues};
 }
+/** Says what is wrong with the report URL without ever showing its access key. */
+function obwUrlProblem_(url) {
+  if (!url) return 'no ' + OBW.URL_KEY + ' Script Property and no row for it in the ' + OBW.URL_SHEET + ' tab.';
+  const p = [];
+  if (/^["'<]|["'>]$/.test(url)) p.push('it has quotes or angle brackets around it; remove them');
+  if (/\s/.test(url)) p.push('it contains spaces or line breaks');
+  const u = url.replace(/^["'<\s]+/, '');
+  if (!/^https:\/\//i.test(u)) p.push('it does not start with https:// (it starts with "' + u.slice(0, 8) + '…")');
+  else {
+    const host = (u.match(/^https:\/\/([^\/?#]+)/i) || [])[1] || '';
+    if (host.toLowerCase() !== 'api.striven.com') p.push('its host is "' + host + '", not api.striven.com (use the report\'s API URL, not the page address)');
+    else if (!/^https:\/\/api\.striven\.com\/v2\/reports\//i.test(u)) p.push('its path does not start with /v2/reports/');
+    else if (!p.length) p.push('nothing follows /v2/reports/, or the key is followed by "?"');
+  }
+  return p.join('; ') + '. Expected https://api.striven.com/v2/reports/<report key>.';
+}
 function obwFetch_() {
   const props=PropertiesService.getScriptProperties();
   let url=String(props.getProperty(OBW.URL_KEY)||'').trim();
@@ -400,7 +416,7 @@ function obwFetch_() {
     }
   }
   if(!/^https:\/\/api\.striven\.com\/v2\/reports\/[^?]+/i.test(url))
-    throw new Error('Private Striven report URL is missing or invalid.');
+    throw new Error('Private Striven report URL is missing or invalid: '+obwUrlProblem_(url));
   const response=UrlFetchApp.fetch(url,{method:'get',muteHttpExceptions:true,
     headers:{Accept:'application/json'}});
   if(response.getResponseCode()!==200)
